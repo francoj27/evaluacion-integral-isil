@@ -1,0 +1,55 @@
+server:
+  port: 18080
+
+spring:
+  application:
+    name: api-gateway
+  main:
+    web-application-type: servlet
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 5s
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: pedidos
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/v1/pedidos
+                - Method=GET,POST
+
+            # Nueva ruta para revision de pedidos
+            - id: pedidos-revisiones
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/v1/pedidos/{id}/revisiones
+                - Method=POST
+
+            - id: reportes
+              uri: lb://pedidos-reportes-service
+              predicates:
+                - Path=/api/v1/reportes,/api/v1/reportes/**
+                - Method=GET
+              filters:
+                - RewritePath=/api/v1/reportes(?<r>.*), /pedidos-reportes-service/api/v1/pedidos$\{r}
+
+            # Catalogo
+            - id: inventario-productos
+              uri: ${INVENTARIO_ORIGIN:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/inventario/productos
+                - Method=GET
+              filters:
+                - SetPath=/inventario-service/api/inventario/productos
+
+            # Stock
+            - id: inventario-stock
+              uri: ${INVENTARIO_ORIGIN:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/inventario/productos/codigo/{codigo}/stock
+                - Method=GET
+              filters:
+                - SetPath=/inventario-service/api/inventario/productos/codigo/{codigo}/stock

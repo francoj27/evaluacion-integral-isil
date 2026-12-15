@@ -1,0 +1,247 @@
+{
+  "info": {
+    "name": "Evaluacion Integral ISIL - API Gateway",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Ejecutar en orden, una iteracion, con stock disponible y al menos un pedido pendiente de prueba. Cada ejecucion crea un pedido nuevo y consume stock."
+  },
+  "item": [
+    {
+      "name": "01 Registro",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseGateway}}/api/v1/pedidos",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"cliente\": \"Prueba EI Postman\", \"productoCodigo\": \"{{productoCodigo}}\", \"cantidad\": 1}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.unset('pedidoId');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j=pm.response.json();",
+              "pm.test(\"Pedido creado y total correcto\",()=>{pm.expect(j.id).to.be.a('number');pm.expect(j.cliente).to.eql('Prueba EI Postman');pm.expect(j.productoCodigo).to.eql(pm.environment.get('productoCodigo'));pm.expect(j.cantidad).to.eql(1);pm.expect(Number(j.total)).to.eql(Number(j.precioUnitario));});",
+              "if(pm.response.code===201 && j.id) pm.environment.set('pedidoId',String(j.id)); else pm.execution.setNextRequest(null);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Revision valida",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"observacion\": \"Conforme EI Postman\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j=pm.response.json();",
+              "pm.test(\"Revision registrada\",()=>{pm.expect(j.pedidoId).to.eql(Number(pm.environment.get('pedidoId')));pm.expect(j.revisado).to.eql(true);pm.expect(j.observacion).to.eql('Conforme EI Postman');pm.expect(j.fechaRevision).to.be.a('string');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Duplicado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"observacion\": \"No debe sobrescribir\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Observacion vacia",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"observacion\": \" \"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 ID inexistente",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseGateway}}/api/v1/pedidos/{{idInexistente}}/revisiones",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"observacion\": \"Conforme\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Estado invalido",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseGateway}}/api/v1/reportes/revisiones?estado=INVALIDO"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Listado revisados",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseGateway}}/api/v1/reportes/revisiones?estado=REVISADO"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j=pm.response.json();",
+              "pm.test(\"Filtro y revision unica sin sobrescritura\",()=>{pm.expect(j).to.be.an('array');pm.expect(j.every(x=>x.revisado===true)).to.eql(true);const r=j.filter(x=>x.pedidoId===Number(pm.environment.get('pedidoId')));pm.expect(r.length).to.eql(1);pm.expect(r[0].observacion).to.eql('Conforme EI Postman');});",
+              "pm.environment.set('nRevisados',String(j.length));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Listado pendientes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseGateway}}/api/v1/reportes/revisiones?estado=PENDIENTE"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j=pm.response.json();",
+              "pm.test(\"Pendientes sin revision\",()=>{pm.expect(j).to.be.an('array').that.is.not.empty;pm.expect(j.every(x=>x.revisado===false && x.observacion==null && x.fechaRevision==null)).to.eql(true);});",
+              "pm.environment.set('nPendientes',String(j.length));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Resumen",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseGateway}}/api/v1/reportes/estadisticas/revisiones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j=pm.response.json();",
+              "pm.test(\"Totales y porcentaje consistentes\",()=>{const r=Number(pm.environment.get('nRevisados')),p=Number(pm.environment.get('nPendientes'));pm.expect(j.totalRevisados).to.eql(r);pm.expect(j.totalPendientes).to.eql(p);pm.expect(j.totalPedidos).to.eql(r+p);pm.expect(Number(j.porcentajeRevisado)).to.be.closeTo(r+p?100*r/(r+p):0,0.011);});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
